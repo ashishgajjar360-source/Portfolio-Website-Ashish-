@@ -1,0 +1,279 @@
+body.work-page-active {
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: "Sora", sans-serif;
+  color: #111111;
+}
+
+.cross-stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.4) 0%, rgba(233, 233, 235, 0.7) 100%);
+}
+
+/* ── 3D Perspective Grid Background (Ceiling & Floor Grids) ── */
+.cross-stage .perspective-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.cross-stage .perspective-grid--top {
+  position: absolute;
+  top: -15%;
+  left: -50%;
+  width: 200%;
+  height: 48vh;
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.08) 1.5px, transparent 1.5px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.08) 1.5px, transparent 1.5px);
+  background-size: 64px 44px;
+  transform-origin: top center;
+  transform: perspective(450px) rotateX(-68deg);
+  mask-image: linear-gradient(to bottom, black 25%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 25%, transparent 100%);
+}
+
+.cross-stage .perspective-grid--bottom {
+  position: absolute;
+  bottom: -15%;
+  left: -50%;
+  width: 200%;
+  height: 48vh;
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.08) 1.5px, transparent 1.5px),
+    linear-gradient(to top, rgba(0, 0, 0, 0.08) 1.5px, transparent 1.5px);
+  background-size: 64px 44px;
+  transform-origin: bottom center;
+  transform: perspective(450px) rotateX(68deg);
+  mask-image: linear-gradient(to top, black 25%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, black 25%, transparent 100%);
+}
+
+/* ── Cross Stage Wrapper ── */
+.cross-stage .cross-stage__inner {
+  position: relative;
+  z-index: 1;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Vertical Column Viewport (Print Media Cards) ── */
+.cross-stage .cross-column-viewport {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96vw, 54rem);
+  overflow-y: auto;
+  overflow-x: visible;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  z-index: 3;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  transition: z-index 350ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cross-stage .cross-column-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.cross-stage .cross-column-track {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3.5rem;
+  padding-block: 40vh;
+  padding-inline: 2rem;
+}
+
+/* ── Horizontal Row Viewport (Digital Media Cards) ── */
+.cross-stage .cross-row-viewport {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: min(96vh, 46rem);
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  z-index: 4;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  transition: z-index 350ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cross-stage .cross-row-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.cross-stage .cross-row-track {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 3.5rem;
+  padding-inline: 40vw;
+  padding-block: 3.5rem;
+}
+
+/* ── EXACT HOME-CARD.CSS CARD STYLES FOR WORK PAGE ── */
+.cross-stage .card {
+  position: relative;
+  perspective: 300px;
+  display: flex;
+  flex: none;
+  width: min(40vw, 36rem);
+  aspect-ratio: 4 / 3;
+  overflow: visible;
+  border-radius: 1.5rem;
+  background-color: #eeeeee;
+  box-shadow:
+    0 0px 36px rgba(0, 0, 0, 0.1),
+    0 0 0 1px rgba(0, 0, 0, 0.08);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  transform-style: preserve-3d;
+  transform-origin: center center;
+  z-index: var(--card-z-index, 1);
+  transform: perspective(1000px) rotateX(var(--card-rotate-x, 0deg)) rotateY(var(--card-rotate-y, 0deg)) scale(var(--card-scale, 1));
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    opacity 350ms ease;
+  text-decoration: none;
+  color: inherit;
+  box-sizing: border-box;
+}
+
+.cross-stage .frame__nav {
+  position: absolute;
+  top: -6%;
+  left: 27%;
+  transform: translateX(-50%);
+  width: min(100%, 18rem);
+  margin: 0;
+  text-align: left;
+  font-size: clamp(0.95rem, 1.35vw, 1.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.cross-stage .card__intro {
+  position: absolute;
+  top: 27%;
+  left: 53.5%;
+  transform: translateX(-50%);
+  width: min(100%, 18rem);
+  margin: 0;
+  text-align: left;
+  font-size: clamp(0.95rem, 1.35vw, 1.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.cross-stage .card__intro p {
+  margin: 0;
+}
+
+.cross-stage .card__title {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  font-size: clamp(2.6rem, 8vw, 6.5rem);
+  line-height: 0.86;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px #111111;
+  white-space: nowrap;
+}
+
+.cross-stage .card__tagline {
+  position: absolute;
+  right: -0.8%;
+  bottom: 23%;
+  width: min(100%, 17rem);
+  margin: 0;
+  text-align: left;
+  font-size: clamp(0.95rem, 1.3vw, 1.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+/* Fixed top nav header wrapper on Work page */
+.cross-stage .work-header-wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 2.5rem 2rem 0 2rem;
+  z-index: 1000;
+  max-width: 1250px;
+  margin: 0 auto;
+  pointer-events: auto;
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .cross-stage .work-header-wrapper {
+    padding: 1.25rem 1rem 0 1rem;
+  }
+
+  .cross-stage .cross-column-track {
+    padding-block: 25vh;
+    padding-inline: 1rem;
+    gap: 2rem;
+  }
+
+  .cross-stage .cross-row-track {
+    padding-inline: 25vw;
+    padding-block: 2rem;
+    gap: 2rem;
+  }
+
+  .cross-stage .card {
+    width: min(84vw, 24rem);
+  }
+
+  .cross-stage .card__intro {
+    left: 1.5rem;
+    transform: none;
+    top: 3rem;
+    width: auto;
+  }
+
+  .cross-stage .card__title {
+    left: 50%;
+    top: 52%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(2.5rem, 12vw, 4rem);
+  }
+
+  .cross-stage .card__tagline {
+    left: 1.5rem;
+    right: 1.5rem;
+    bottom: 2.25rem;
+    width: auto;
+  }
+}

@@ -1,0 +1,220 @@
+.frame {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 1.5rem 0;
+  overflow: hidden;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.4) 0%, rgba(233, 233, 235, 0.7) 100%);
+}
+
+/* ── 3D Perspective Grid Background (Ceiling & Floor Grids) ── */
+.perspective-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.perspective-grid--top {
+  position: absolute;
+  top: -15%;
+  left: -50%;
+  width: 200%;
+  height: 48vh;
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.08) 1.5px, transparent 1.5px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.08) 1.5px, transparent 1.5px);
+  background-size: 64px 44px;
+  transform-origin: top center;
+  transform: perspective(450px) rotateX(-68deg);
+  mask-image: linear-gradient(to bottom, black 25%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 25%, transparent 100%);
+}
+
+.perspective-grid--bottom {
+  position: absolute;
+  bottom: -15%;
+  left: -50%;
+  width: 200%;
+  height: 48vh;
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.08) 1.5px, transparent 1.5px),
+    linear-gradient(to top, rgba(0, 0, 0, 0.08) 1.5px, transparent 1.5px);
+  background-size: 64px 44px;
+  transform-origin: bottom center;
+  transform: perspective(450px) rotateX(68deg);
+  mask-image: linear-gradient(to top, black 25%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, black 25%, transparent 100%);
+}
+
+.frame .scroller {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+}
+
+.frame .scroller__viewport {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding-block: 3.5rem;
+  perspective: 1800px;
+  perspective-origin: center center;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.frame .scroller__track {
+  display: flex;
+  width: max-content;
+  padding-inline: 40vw;
+  padding-block: 3.5rem;
+}
+
+.frame .scroller__viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.frame .card {
+  position: relative;
+  perspective: 300px;
+  display: flex;
+  flex: none;
+  width: min(40vw, 58rem);
+  aspect-ratio: 4 / 3;
+  overflow: visible;
+  border-radius: 1.5rem;
+  background-color: #eeeeee;
+  box-shadow:
+    0 0px 36px rgba(0, 0, 0, 0.1),
+    0 0 0 1px rgba(0, 0, 0, 0.08);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  transform-style: preserve-3d;
+  transform-origin: center center;
+  transform: perspective(1000px) rotateY(var(--card-rotate, var(--card-rotate-y, 0deg))) scale(var(--card-scale, 1));
+  transition:
+    transform 450ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 450ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.frame .card__intro {
+  position: absolute;
+  top: 27%;
+  left: 53.5%;
+  transform: translateX(-50%);
+  width: min(100%, 18rem);
+  margin: 0;
+  text-align: left;
+  font-size: clamp(0.95rem, 1.35vw, 1.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.frame .frame__nav {
+  position: absolute;
+  top: -6%;
+  left: 27%;
+  transform: translateX(-50%);
+  width: min(100%, 18rem);
+  margin: 0;
+  text-align: left;
+  font-size: clamp(0.95rem, 1.35vw, 1.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.frame .card__intro p {
+  margin: 0;
+}
+
+.frame .card__title {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  font-size: clamp(5.6rem, 17vw, 10rem);
+  line-height: 0.86;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px #111111;
+  white-space: normal;
+}
+
+.frame .card__tagline {
+  position: absolute;
+  right: -0.8%;
+  bottom: 23%;
+  width: min(100%, 17rem);
+  margin: 0;
+  text-align: left;
+  font-size: clamp(0.95rem, 1.3vw, 1.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+@media (max-width: 900px) {
+  .frame .scroller__viewport {
+    perspective: 1200px;
+  }
+
+  .frame .card {
+    width: min(80vw, 34rem);
+  }
+
+  .frame .card__intro {
+    top: 18%;
+    left: 50%;
+    width: 13rem;
+  }
+
+  .frame .card__title {
+    top: 52%;
+    font-size: clamp(5rem, 20vw, 8.5rem);
+  }
+
+  .frame .card__tagline {
+    right: 9%;
+    bottom: 12%;
+    width: 14rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .frame .scroller__viewport {
+    perspective: none;
+  }
+
+  .frame .card {
+    width: min(84vw, 28rem);
+  }
+
+  .frame .card__intro {
+    left: 1.5rem;
+    transform: none;
+    top: 3rem;
+    width: auto;
+  }
+
+  .frame .card__title {
+    left: 50%;
+    top: 52%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(4.25rem, 24vw, 6.75rem);
+  }
+
+  .frame .card__tagline {
+    left: 1.5rem;
+    right: 1.5rem;
+    bottom: 2.25rem;
+    width: auto;
+  }
+}
