@@ -1,4 +1,6 @@
-# Ashish Gajjar Portfolio — React Version
+# Portfolio-website-ashish
+
+Ashish Gajjar Portfolio — React 18 + Vite + TypeScript Version
 
 This is the complete React conversion of the Ashish Gajjar portfolio website, maintaining **100% exact UI/UX fidelity**, interactive physics, 3D perspective animations, and typography from the original Astro build.
 
