@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useMemo } from "react";
+import React, { useLayoutEffect, useRef, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { HeaderNav } from "../components/HeaderNav";
 import { PerspectiveBg } from "../components/PerspectiveBg";
@@ -26,7 +26,7 @@ export const WorkPage: React.FC = () => {
   const rowVPRef = useRef<HTMLDivElement>(null);
   const scrollFnRef = useRef<((isVertical: boolean, idx: number) => void) | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.title = "Work — Ashish Gajjar";
     document.body.classList.add("work-page-active");
 
@@ -35,308 +35,124 @@ export const WorkPage: React.FC = () => {
     const stage = columnViewport?.parentElement;
     if (!columnViewport || !rowViewport || !stage) return;
 
-    let activeAxis: "column" | "row" = "row";
-    let rAFId: number | null = null;
-    let colAnimId: number | null = null;
-    let rowAnimId: number | null = null;
-    let lastScrollTime = -Infinity;
-    let accumulatedDelta = 0;
-    let resetDeltaTimer: ReturnType<typeof setTimeout> | null = null;
+    // Both tracks share the center, so only one can be moving at a time.
+    const makeTrack = (viewport: HTMLElement, vertical: boolean, count: number) => {
+      const cards = Array.from(viewport.querySelectorAll<HTMLElement>(".card"));
+      const position = () => vertical ? viewport.scrollTop : viewport.scrollLeft;
+      const move = (value: number) => {
+        if (vertical) viewport.scrollTop = value;
+        else viewport.scrollLeft = value;
+      };
+      const snap = (card: HTMLElement) => vertical
+        ? card.offsetTop - (viewport.clientHeight - card.offsetHeight) / 2
+        : card.offsetLeft - (viewport.clientWidth - card.offsetWidth) / 2;
+      return { viewport, vertical, cards, count, position, move, snap, index: count * 2 };
+    };
 
-    const setContainerZIndex = (axis: "column" | "row") => {
-      if (axis === "row" && !digitalFolders.length) axis = "column";
-      if (axis === "column" && !printFolders.length) axis = "row";
-      activeAxis = axis;
-      if (axis === "column") {
-        columnViewport.style.zIndex = "10";
-        rowViewport.style.zIndex = "2";
-      } else {
-        rowViewport.style.zIndex = "10";
-        columnViewport.style.zIndex = "2";
+    const column = makeTrack(columnViewport, true, printFolders.length);
+    const row = makeTrack(rowViewport, false, digitalFolders.length);
+    type Track = typeof row;
+    let active = row.count ? row : column;
+    let animation: number | null = null;
+
+    const paint = () => {
+      for (const track of [column, row]) {
+        const { viewport, vertical, cards, index } = track;
+        const halfSpan = (vertical ? viewport.clientHeight : viewport.clientWidth) / 2;
+        const position = track.position();
+        viewport.style.zIndex = track === active ? "10" : "2";
+        cards.forEach((card, i) => {
+          // Use layout coordinates, unaffected by the perspective transform.
+          const offset = (track.snap(card) - position) / (halfSpan || 1);
+          const ratio = Math.min(1, Math.abs(offset));
+          const angle = Math.sign(offset) * ratio * 20;
+          card.style.setProperty(vertical ? "--card-rotate-x" : "--card-rotate-y",
+            `${vertical ? angle : -angle}deg`);
+          card.style.setProperty("--card-scale", String(1 - ratio * 0.08));
+          card.style.setProperty("--card-z-index", String(Math.round(100 - ratio * 80)));
+          card.style.visibility = track !== active && i === index ? "hidden" : "visible";
+        });
       }
     };
 
-    const checkColumnLoop = () => {
-      const cards = columnViewport.querySelectorAll<HTMLElement>(".card");
-      const count = parseInt(columnViewport.dataset.count || "4", 10);
-      if (!count || cards.length < count * 3) return;
-
-      const setLength = cards[count].offsetTop - cards[0].offsetTop;
-      if (!setLength) return;
-
-      if (columnViewport.scrollTop < setLength * 1) {
-        columnViewport.scrollTop += setLength * 2;
-      } else if (columnViewport.scrollTop > setLength * 3) {
-        columnViewport.scrollTop -= setLength * 2;
+    const center = (track: Track) => {
+      if (!track.count) return;
+      // Return to the equivalent card in the middle copy of the loop.
+      if (track.index < track.count || track.index >= 4 * track.count) {
+        track.index = 2 * track.count + (track.index % track.count);
       }
+      track.move(track.snap(track.cards[track.index]));
     };
 
-    const checkRowLoop = () => {
-      const cards = rowViewport.querySelectorAll<HTMLElement>(".card");
-      const count = parseInt(rowViewport.dataset.count || "7", 10);
-      if (!count || cards.length < count * 3) return;
-
-      const setLength = cards[count].offsetLeft - cards[0].offsetLeft;
-      if (!setLength) return;
-
-      if (rowViewport.scrollLeft < setLength * 1) {
-        rowViewport.scrollLeft += setLength * 2;
-      } else if (rowViewport.scrollLeft > setLength * 3) {
-        rowViewport.scrollLeft -= setLength * 2;
-      }
+    const stopAnimation = () => {
+      if (animation === null) return;
+      cancelAnimationFrame(animation);
+      animation = null;
     };
 
-    const getCardSnapScroll = (
-      viewport: HTMLElement,
-      card: HTMLElement,
-      isVertical: boolean
-    ): number => {
-      if (isVertical) {
-        return card.offsetTop - (viewport.clientHeight - card.offsetHeight) / 2;
-      } else {
-        return card.offsetLeft - (viewport.clientWidth - card.offsetWidth) / 2;
-      }
-    };
-
-    const getActiveCardIndex = (
-      viewport: HTMLElement,
-      isVertical: boolean
-    ): number => {
-      const cards = viewport.querySelectorAll<HTMLElement>(".card");
-      if (!cards.length) return 0;
-      const currentScroll = isVertical ? viewport.scrollTop : viewport.scrollLeft;
-      const vpCenter = isVertical
-        ? currentScroll + viewport.clientHeight / 2
-        : currentScroll + viewport.clientWidth / 2;
-
-      let closestIndex = 0;
-      let minDiff = Infinity;
-
-      cards.forEach((card, idx) => {
-        const cardCenter = isVertical
-          ? card.offsetTop + card.offsetHeight / 2
-          : card.offsetLeft + card.offsetWidth / 2;
-        const diff = Math.abs(cardCenter - vpCenter);
-        if (diff < minDiff) {
-          minDiff = diff;
-          closestIndex = idx;
-        }
-      });
-
-      return closestIndex;
-    };
-
-    const smoothScrollToCard = (
-      viewport: HTMLElement,
-      isVertical: boolean,
-      targetIndex: number,
-      duration = 650
-    ) => {
-      const cards = viewport.querySelectorAll<HTMLElement>(".card");
-      if (!cards.length) return;
-
-      const clampedIndex = Math.max(0, Math.min(cards.length - 1, targetIndex));
-      const targetCard = cards[clampedIndex];
-      const targetScroll = getCardSnapScroll(viewport, targetCard, isVertical);
-      const startScroll = isVertical ? viewport.scrollTop : viewport.scrollLeft;
-      const distance = targetScroll - startScroll;
-
-      if (Math.abs(distance) < 0.5) return;
-
-      if (isVertical) {
-        if (colAnimId) cancelAnimationFrame(colAnimId);
-      } else {
-        if (rowAnimId) cancelAnimationFrame(rowAnimId);
+    const scrollToCard = (track: Track, index: number) => {
+      if (!track.count) return;
+      stopAnimation();
+      if (track !== active) {
+        // Finish the outgoing track before handing over the center slot.
+        center(active);
+        active = track;
       }
 
-      // Temporarily disable CSS scroll-snap while animating so it glides smoothly
-      viewport.style.scrollSnapType = "none";
-
+      track.index = Math.max(0, Math.min(track.cards.length - 1, index));
+      const start = track.position();
+      const distance = track.snap(track.cards[track.index]) - start;
       const startTime = performance.now();
-      // Silky smooth easeOutQuart easing
-      const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
 
       const step = (now: number) => {
-        const elapsed = now - startTime;
-        const progress = Math.min(1, elapsed / duration);
-        const eased = easeOutQuart(progress);
-
-        const newPos = startScroll + distance * eased;
-
-        if (isVertical) {
-          viewport.scrollTop = newPos;
+        const t = Math.min(1, Math.max(0, (now - startTime) / 650));
+        if (t < 1 && Math.abs(distance) >= 0.5) {
+          track.move(start + distance * (1 - Math.pow(1 - t, 4)));
+          animation = requestAnimationFrame(step);
         } else {
-          viewport.scrollLeft = newPos;
+          center(track);
+          animation = null;
         }
-
-        updateAllCards();
-
-        if (progress < 1) {
-          if (isVertical) {
-            colAnimId = requestAnimationFrame(step);
-          } else {
-            rowAnimId = requestAnimationFrame(step);
-          }
-        } else {
-          // Exactly arrived at target card center
-          if (isVertical) {
-            viewport.scrollTop = targetScroll;
-            viewport.style.scrollSnapType = "y mandatory";
-            checkColumnLoop();
-            colAnimId = null;
-          } else {
-            viewport.scrollLeft = targetScroll;
-            viewport.style.scrollSnapType = "x mandatory";
-            checkRowLoop();
-            rowAnimId = null;
-          }
-          updateAllCards();
-        }
+        paint();
       };
-
-      if (isVertical) {
-        colAnimId = requestAnimationFrame(step);
-      } else {
-        rowAnimId = requestAnimationFrame(step);
-      }
+      step(startTime);
     };
 
-    scrollFnRef.current = (isVertical: boolean, idx: number) => {
-      const vp = isVertical ? columnViewport : rowViewport;
-      setContainerZIndex(isVertical ? "column" : "row");
-      smoothScrollToCard(vp, isVertical, idx, 650);
-    };
-
-    const initLoopScroll = () => {
-      const colCards = columnViewport.querySelectorAll<HTMLElement>(".card");
-      const colCount = parseInt(columnViewport.dataset.count || "4", 10);
-      if (colCount && colCards.length >= colCount * 3) {
-        const colSetLength = colCards[colCount].offsetTop - colCards[0].offsetTop;
-        if (colSetLength && columnViewport.scrollTop < colSetLength) {
-          const midCardIndex = colCount * 2;
-          columnViewport.scrollTop =
-            colCards[midCardIndex].offsetTop -
-            (columnViewport.clientHeight - colCards[midCardIndex].offsetHeight) / 2;
-        }
-      }
-
-      const rowCards = rowViewport.querySelectorAll<HTMLElement>(".card");
-      const rowCount = parseInt(rowViewport.dataset.count || "7", 10);
-      if (rowCount && rowCards.length >= rowCount * 3) {
-        const rowSetLength = rowCards[rowCount].offsetLeft - rowCards[0].offsetLeft;
-        if (rowSetLength && rowViewport.scrollLeft < rowSetLength) {
-          const midCardIndex = rowCount * 2;
-          rowViewport.scrollLeft =
-            rowCards[midCardIndex].offsetLeft -
-            (rowViewport.clientWidth - rowCards[midCardIndex].offsetWidth) / 2;
-        }
-      }
-    };
-
-    const updateCardsInViewport = (
-      viewport: HTMLElement,
-      isVertical: boolean,
-      isInactiveAxis: boolean
-    ) => {
-      const cards = viewport.querySelectorAll<HTMLElement>(".card");
-      if (!cards.length) return;
-
-      const vpRect = viewport.getBoundingClientRect();
-      const vpCenter = isVertical
-        ? vpRect.top + vpRect.height / 2
-        : vpRect.left + vpRect.width / 2;
-      const halfSpan = isVertical ? vpRect.height / 2 : vpRect.width / 2;
-
-      cards.forEach((card) => {
-        const cardRect = card.getBoundingClientRect();
-        const cardCenter = isVertical
-          ? cardRect.top + cardRect.height / 2
-          : cardRect.left + cardRect.width / 2;
-
-        const offset = (cardCenter - vpCenter) / (halfSpan || 1);
-        const distRatio = Math.min(1, Math.abs(offset));
-        const direction = offset < 0 ? 1 : -1;
-
-        if (isVertical) {
-          const rotateX = -direction * distRatio * 20;
-          const scale = 1 - distRatio * 0.08;
-          card.style.setProperty("--card-rotate-x", `${rotateX.toFixed(2)}deg`);
-          card.style.setProperty("--card-rotate-y", "0deg");
-          card.style.setProperty("--card-scale", scale.toFixed(3));
-        } else {
-          const rotateY = direction * distRatio * 20;
-          const scale = 1 - distRatio * 0.08;
-          card.style.setProperty("--card-rotate-x", "0deg");
-          card.style.setProperty("--card-rotate-y", `${rotateY.toFixed(2)}deg`);
-          card.style.setProperty("--card-scale", scale.toFixed(3));
-        }
-
-        const zIndex = Math.max(1, Math.round(100 - distRatio * 80));
-        card.style.setProperty("--card-z-index", String(zIndex));
-
-        if (isInactiveAxis) {
-          const opacity = Math.min(1, Math.max(0, distRatio / 0.4));
-          card.style.opacity = opacity.toFixed(2);
-          card.style.pointerEvents = opacity < 0.1 ? "none" : "auto";
-        } else {
-          card.style.opacity = "1";
-          card.style.pointerEvents = "auto";
-        }
-      });
-    };
-
-    const updateAllCards = () => {
-      rAFId = null;
-      updateCardsInViewport(columnViewport, true, activeAxis !== "column");
-      updateCardsInViewport(rowViewport, false, activeAxis !== "row");
-    };
-
-    const requestCardsUpdate = () => {
-      if (!rAFId) {
-        rAFId = requestAnimationFrame(updateAllCards);
-      }
-    };
-
-    // Native scroll listeners (for touch swipe or direct interaction)
-    const onColScroll = () => {
-      if (!colAnimId) {
-        setContainerZIndex("column");
-        checkColumnLoop();
-        requestCardsUpdate();
-      }
-    };
-
-    const onRowScroll = () => {
-      if (!rowAnimId) {
-        setContainerZIndex("row");
-        checkRowLoop();
-        requestCardsUpdate();
-      }
-    };
-
-    columnViewport.addEventListener("scroll", onColScroll, { passive: true });
-    rowViewport.addEventListener("scroll", onRowScroll, { passive: true });
-
-    // Only actual pointer movement should change the active axis. Animated
-    // cards can otherwise pass under a stationary cursor and steal focus.
-    const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      const axis = event.currentTarget === rowViewport ? "row" : "column";
-      if (axis === activeAxis) return;
-      setContainerZIndex(axis);
-      requestCardsUpdate();
-    };
-
-    columnViewport.addEventListener("pointermove", onPointerMove);
-    rowViewport.addEventListener("pointermove", onPointerMove);
+    scrollFnRef.current = (vertical, index) => scrollToCard(vertical ? column : row, index);
 
     const advance = (vertical: boolean, direction: number) => {
-      const viewport = vertical ? columnViewport : rowViewport;
-      if (!viewport.querySelector(".card")) return;
-      setContainerZIndex(vertical ? "column" : "row");
-      const current = getActiveCardIndex(viewport, vertical);
-      smoothScrollToCard(viewport, vertical, current + direction);
+      const track = vertical ? column : row;
+      if (!track.count) return;
+      // Base rapid input on the nearest card, even during a glide.
+      const position = track.position();
+      let closest = track.index;
+      track.cards.forEach((card, i) => {
+        if (Math.abs(track.snap(card) - position) < Math.abs(track.snap(track.cards[closest]) - position)) {
+          closest = i;
+        }
+      });
+      scrollToCard(track, closest + direction);
     };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || animation !== null) return;
+      const track = event.currentTarget === rowViewport ? row : column;
+      if (active === track || !track.count) return;
+      active = track;
+      paint();
+    };
+
+    const onFocus = (event: FocusEvent) => {
+      if (!(event.target instanceof HTMLElement) || !event.target.matches(":focus-visible")) return;
+      const track = event.currentTarget === rowViewport ? row : column;
+      const index = track.cards.indexOf(event.target);
+      if (index >= 0) scrollToCard(track, index);
+    };
+
+    for (const { viewport } of [column, row]) {
+      viewport.addEventListener("pointermove", onPointerMove);
+      viewport.addEventListener("focusin", onFocus);
+    }
 
     // A swipe can start over either stack, including the overlapping center.
     let touchStart: Touch | undefined;
@@ -355,37 +171,39 @@ export const WorkPage: React.FC = () => {
     stage.addEventListener("touchstart", onTouchStart, { passive: true });
     stage.addEventListener("touchend", onTouchEnd, { passive: true });
 
-    // Smooth, controlled card-by-card wheel scrolling — slow, smooth, elegant glide
+    let wheelTrack: Track | null = null;
+    let lastWheel = -Infinity;
+    let lastStep = -Infinity;
+    let accumulatedDelta = 0;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) return;
       e.preventDefault();
-
-      const absDx = Math.abs(e.deltaX);
-      const absDy = Math.abs(e.deltaY);
-
-      const horizontal = digitalFolders.length > 0 && (absDx > absDy || e.shiftKey);
-      const rawDelta = absDx > absDy ? e.deltaX : e.deltaY;
-
-      if (Math.abs(rawDelta) < 1.5) return;
-
-      accumulatedDelta += rawDelta;
+      const dx = Math.abs(e.deltaX);
+      const dy = Math.abs(e.deltaY);
+      if (Math.max(dx, dy) < 1.5) return;
 
       const now = performance.now();
-      const COOLDOWN_MS = 380; // Slow, smooth pacing between card advances
-      const THRESHOLD = 25; // Responsive trigger for wheel click or swipe
-
-      if (now - lastScrollTime > COOLDOWN_MS && Math.abs(accumulatedDelta) >= THRESHOLD) {
-        const direction = accumulatedDelta > 0 ? 1 : -1;
-        lastScrollTime = now;
+      // Keep diagonal trackpad noise from switching axes mid-gesture.
+      if (!wheelTrack || now - lastWheel > 160) {
+        const overSideCard = rowViewport.contains(e.target as Node) &&
+          Math.abs(e.clientX - stage.clientWidth / 2) > row.cards[0]?.offsetWidth / 2;
+        const horizontal = e.shiftKey || dx > dy || overSideCard;
+        const next = row.count && (horizontal || !column.count) ? row : column;
+        if (next !== wheelTrack) lastStep = -Infinity;
+        wheelTrack = next;
         accumulatedDelta = 0;
-
-        advance(!horizontal && activeAxis === "column", direction);
       }
+      lastWheel = now;
+      if (now - lastStep < 380) return;
 
-      if (resetDeltaTimer) clearTimeout(resetDeltaTimer);
-      resetDeltaTimer = setTimeout(() => {
-        accumulatedDelta = 0;
-      }, 180);
+      const delta = dx > dy ? e.deltaX : e.deltaY;
+      if (delta * accumulatedDelta < 0) accumulatedDelta = 0;
+      accumulatedDelta += delta * (e.deltaMode === 0 ? 1 : 40);
+      if (Math.abs(accumulatedDelta) < 25) return;
+
+      advance(wheelTrack.vertical, Math.sign(accumulatedDelta));
+      lastStep = now;
+      accumulatedDelta = 0;
     };
 
     window.addEventListener("wheel", onWheel, { passive: false });
@@ -416,37 +234,25 @@ export const WorkPage: React.FC = () => {
     };
 
     const onResize = () => {
-      updateAllCards();
+      stopAnimation();
+      center(column);
+      center(row);
+      paint();
       fitCardTitles();
     };
 
     window.addEventListener("resize", onResize, { passive: true });
     document.fonts.addEventListener("loadingdone", fitCardTitles);
-
-    // Initial state
-    setContainerZIndex("row");
-    initLoopScroll();
-    updateAllCards();
-    fitCardTitles();
-
-    const timer = setTimeout(() => {
-      initLoopScroll();
-      updateAllCards();
-      fitCardTitles();
-    }, 100);
+    onResize();
 
     return () => {
       scrollFnRef.current = null;
       document.body.classList.remove("work-page-active");
-      clearTimeout(timer);
-      if (resetDeltaTimer) clearTimeout(resetDeltaTimer);
-      if (rAFId) cancelAnimationFrame(rAFId);
-      if (colAnimId) cancelAnimationFrame(colAnimId);
-      if (rowAnimId) cancelAnimationFrame(rowAnimId);
-      columnViewport.removeEventListener("scroll", onColScroll);
-      rowViewport.removeEventListener("scroll", onRowScroll);
-      columnViewport.removeEventListener("pointermove", onPointerMove);
-      rowViewport.removeEventListener("pointermove", onPointerMove);
+      stopAnimation();
+      for (const { viewport } of [column, row]) {
+        viewport.removeEventListener("pointermove", onPointerMove);
+        viewport.removeEventListener("focusin", onFocus);
+      }
       stage.removeEventListener("touchstart", onTouchStart);
       stage.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("wheel", onWheel);
@@ -496,7 +302,6 @@ export const WorkPage: React.FC = () => {
           ref={colVPRef}
           className="cross-column-viewport"
           data-column-viewport
-          data-count={printFolders.length}
         >
           <div className="cross-column-track">
             {loopedPrintMediaFolders.map((folder, idx) => (
@@ -528,7 +333,6 @@ export const WorkPage: React.FC = () => {
           ref={rowVPRef}
           className="cross-row-viewport"
           data-row-viewport
-          data-count={digitalFolders.length}
         >
           <div className="cross-row-track">
             {loopedDigitalMediaFolders.map((folder, idx) => (
