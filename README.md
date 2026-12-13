@@ -1,123 +1,90 @@
-# Portfolio-website-ashish
+# Ashish Gajjar — Design Portfolio
 
-Ashish Gajjar Portfolio — React 18 + Vite + TypeScript Version
+An interactive portfolio of Ashish Gajjar’s print and digital design work. Browse projects by medium, explore a feed of sketches and design studies, or open a project to read the story behind it.
 
-This is the complete React conversion of the Ashish Gajjar portfolio website, maintaining **100% exact UI/UX fidelity**, interactive physics, 3D perspective animations, and typography from the original Astro build.
+Built with React 18, TypeScript, Vite 6 and React Router. The app includes sample content and runs locally without a database.
 
-Built with **React 18**, **Vite**, **TypeScript**, and **React Router DOM**.
+## Run locally
 
----
+Use **Node.js 22 or later** and npm. The locked Supabase client requires Node.js 22 even when you run the app with local data.
 
-## 🚀 Quick Start
-
-### 1. Install Dependencies
-```bash
-npm install
-```
-
-### 2. Start Development Server
-```bash
+```sh
+git clone https://github.com/ashishgajjar360-source/Portfolio-Website-Ashish-.git ashish-portfolio
+cd ashish-portfolio
+npm ci
 npm run dev
 ```
-Open your browser at `http://localhost:5173`.
 
-### 3. Build for Production
-```bash
-npm run build
-```
+Open [localhost:5173](http://localhost:5173) or the URL Vite prints if that port is in use.
 
-### 4. Preview Production Build
-```bash
-npm run preview
-```
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server with live updates |
+| `npm run build` | Run the TypeScript checks and build the site in `dist/` |
+| `npm run preview` | Serve the latest production build locally |
 
----
+## Explore the portfolio
 
-## ✨ Features & Parity Highlights
+| Route | What you’ll find |
+| --- | --- |
+| `/` | A looping row of Home, Work and Posts cards. Scroll or swipe to move between cards. |
+| `/work` | Print folders run vertically and digital folders run horizontally. Use the arrow keys or swipe. Select a side card to center it, then select it again to open the folder. |
+| `/specificwork` | The full project gallery. Opening a folder adds `mediaType` and `category` filters to the URL. |
+| `/specificwork/*` | An individual project. The Work link returns to the filtered gallery. |
+| `/posts` | A category filter and a three-column feed on desktop. On mobile, all posts fit into two scrollable columns. |
+| `/posts/*` | An individual post with an image and Markdown content. |
+| `/collections` | A placeholder for future collections. |
+| `/admin` | An editor for projects, folders, posts and Supabase settings. |
 
-1. **Home Page (`/`)**
-   - 3D perspective grid background (ceiling and floor grids).
-   - Horizontal infinite card scroller with dynamic 3D perspective transformations (`rotateY` & `scale`) reacting to scroll position.
-   - Exact typography, outlines, and layouts.
+For example, `/specificwork?mediaType=Print+Media&category=Packaging` shows print packaging projects. If a folder has no matching projects, **View all projects** opens the full gallery.
 
-2. **Work Page (`/work`)**
-   - Cross layout with orthogonal 2D scrolling:
-     - **Vertical Column**: Print Media categories (Branding, Packaging, Invitation Cards, Advertisement Banners).
-     - **Horizontal Row**: Digital Media categories (Branding, Iconography, UI Design, Illustrations, Thumbnails, Graphics, Videos).
-   - Dynamic gesture routing (horizontal swipes route to row, vertical swipes/wheel route to column).
-   - Accumulated gesture step-snapping with cooldown.
-   - 3D card transforms (`rotateX`, `rotateY`, `scale`, dynamic `z-index`, opacity fading for inactive axis).
-   - Automatic card title font fitting to prevent text clipping.
+## Update the content
 
-3. **Posts Page (`/posts`)**
-   - Staggered 3-column infinite masonry grid.
-   - Dual-directional synchronized scrolling (middle column scrolls inverted).
-   - Interactive category drum sidebar with floating pill indicator (`sidebar-highlight`).
-   - Smooth category filtering ("All", "Graphic", "Typography", "Photography", "Sketching", "Branding", "Packaging", "Edits").
-   - Polaroid card styling, aspect ratios, image hover scale, and fallback placeholders.
+For changes that travel with the repository, edit the bundled data and commit the files.
 
-4. **Post Detail Pages (`/posts/:slug` and `/posts-details`)**
-   - 2-column detail layout: Visual image/placeholder on the left, title, Markdown body content, and signature on the right.
-   - Full Markdown rendering with GitHub Flavored Markdown support.
+| File | Content |
+| --- | --- |
+| [homeCardsData.ts](src/data/homeCardsData.ts) | Homepage titles, copy and destinations |
+| [workFoldersData.ts](src/data/workFoldersData.ts) | Print and digital folder names, introductions and taglines |
+| [specificWorkData.ts](src/data/specificWorkData.ts) | Project metadata, gallery placement and Markdown |
+| [postsData.ts](src/data/postsData.ts) | Posts, categories, image ratios and Markdown |
 
-5. **Specific Work Page (`/specificwork`)**
-   - Hero project showcase container.
-   - GPU-accelerated smooth LERP infinite scroll for sub-project columns using `translateY`.
-   - Wheel event interception and image load height calculation.
+- Give each item a unique ID and a stable slug. Slugs can include folder segments such as `Packaging/packaging-demo`.
+- Match a project’s `mediaType` and `category` to its folder. For example, use `Print Media` and `Packaging`. Set `isHero` to feature a project at the top of its gallery.
+- Use `col` values 1–2 for projects and 1–3 for posts. The mobile feed redistributes posts automatically.
+- Place approved images in `public/Images/` and reference them with paths such as `/Images/poster.jpg`. Match the filename’s capitalization.
+- Write the body in Markdown. The detail page already displays the title.
 
-6. **Specific Work Detail Pages (`/specificwork/:slug`)**
-   - Dedicated detail view with Markdown content and project visuals.
+Without a Supabase URL, edits made in `/admin` stay in that browser’s local storage. They do not change the source files or appear for other visitors. If a file edit seems to have no effect, try a private window to check the bundled data without your cached edits.
 
-7. **Collections Page (`/collections`)**
-   - Minimalist curated archive placeholder page matching original design.
+## Optional Supabase setup
 
-8. **Navigation & Responsiveness**
-   - Universal `HeaderNav` with bullet link, desktop menu, and animated hamburger menu for mobile.
-   - Mobile dropdown with backdrop blur and outside-click auto-close.
-   - Full Sora font family loaded locally from `public/typeface/fonts/`.
+> [!WARNING]
+> The admin route has no sign-in requirement. The supplied SQL allows anonymous inserts, updates and deletes. Use an isolated development project for this setup. Before connecting a public site, require editor authentication and restrict writes through database policies.
 
----
+1. Review [supabase_schema.sql](supabase_schema.sql) and run it in the SQL editor of a new development project. It creates `projects`, `work_folders` and `posts` and inserts sample records.
+2. Create `.env.local` in the repository root and use the URL and publishable key from the same project.
 
-## 📁 Project Structure
+   ```dotenv
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_KEY
+   ```
 
-```text
-ashish-gajjar-react/
-├── public/
-│   ├── Image/                # Image assets
-│   ├── Images/               # Main image library
-│   ├── typeface/fonts/       # Sora font family (woff2, ttf, eot)
-│   ├── landing-page.png      # Global background texture
-│   ├── favicon.ico
-│   └── favicon.svg
-├── src/
-│   ├── components/
-│   │   ├── HeaderNav.tsx     # Navigation bar & mobile menu
-│   │   ├── HomeCard.tsx      # Home 3D card component
-│   │   └── PerspectiveBg.tsx # 3D perspective ceiling/floor grids
-│   ├── data/
-│   │   ├── homeCardsData.ts  # Home cards data
-│   │   ├── postsData.ts      # Posts collection with frontmatter & markdown
-│   │   ├── specificWorkData.ts # Specific work projects with frontmatter & markdown
-│   │   └── workFoldersData.ts# Print & digital media categories
-│   ├── pages/
-│   │   ├── HomePage.tsx      # Infinite horizontal scroller
-│   │   ├── WorkPage.tsx      # 2D cross layout & gesture navigation
-│   │   ├── PostsPage.tsx     # 3-column masonry with drum category filter
-│   │   ├── PostDetailPage.tsx# Post detail page
-│   │   ├── SpecificWorkPage.tsx # Hero + GPU-lerp sub-projects
-│   │   ├── SpecificWorkDetailPage.tsx # Project detail page
-│   │   └── CollectionsPage.tsx # Collections archive
-│   ├── styles/
-│   │   ├── global.css        # Sora fonts, body background & nav styles
-│   │   ├── home-card.css     # Home perspective & scroller styling
-│   │   ├── work-page.css     # Work cross-stage & card styling
-│   │   ├── posts.css         # Posts masonry, polaroids & sidebar drum
-│   │   ├── posts-details.css # Detail card & typography styling
-│   │   └── specificwork.css  # Specific work showcase & sub-project styling
-│   ├── App.tsx               # Route configuration & ScrollToTop
-│   └── main.tsx              # Application entry point
-├── index.html
-├── package.json
-├── tsconfig.json
-└── vite.config.ts
-```
+3. Restart Vite and open `/admin` → **Supabase Settings & SQL**. Use **Save & Test Connection** to verify the connection.
+
+Values saved in the admin panel override environment values in that browser. Vite exposes `VITE_` variables to the browser, so never use a secret or service-role key here.
+
+**Push Local Data to Supabase** writes the bundled defaults and can overwrite records with matching IDs. It does not export your browser’s cached edits.
+
+## Build and deploy
+
+Run `npm run build`, then `npm run preview` to inspect the result. Publish the contents of `dist/` at the site root. Configure the host to serve `index.html` for unknown application paths so refreshing a nested project or post URL works.
+
+Review the entire `public/` directory before deploying. Vite copies its contents into the build, including files that no page links to.
+
+### Smoke checks
+
+- From Home, use the mouse wheel to move to Work. Confirm that arrow keys move through both sets of folders.
+- Open Print Media → Packaging, select a project and return using the Work link. The gallery should still show Packaging.
+- At a phone-sized viewport, open Posts, select a category, then return to All. Check that both columns are visible and the last post is reachable.
+- Refresh a valid detail URL, then try `/posts/missing-post`. The missing page should offer a link back to Posts.

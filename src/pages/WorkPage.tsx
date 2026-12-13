@@ -5,6 +5,10 @@ import { PerspectiveBg } from "../components/PerspectiveBg";
 import { useData } from "../context/DataContext";
 import "../styles/work-page.css";
 
+function folderUrl(mediaType: string, category: string) {
+  return `/specificwork?${new URLSearchParams({ mediaType, category })}`;
+}
+
 export const WorkPage: React.FC = () => {
   const { printFolders, digitalFolders } = useData();
 
@@ -28,17 +32,20 @@ export const WorkPage: React.FC = () => {
 
     const columnViewport = colVPRef.current;
     const rowViewport = rowVPRef.current;
-    if (!columnViewport || !rowViewport) return;
+    const stage = columnViewport?.parentElement;
+    if (!columnViewport || !rowViewport || !stage) return;
 
     let activeAxis: "column" | "row" = "row";
     let rAFId: number | null = null;
     let colAnimId: number | null = null;
     let rowAnimId: number | null = null;
-    let lastScrollTime = 0;
+    let lastScrollTime = -Infinity;
     let accumulatedDelta = 0;
     let resetDeltaTimer: ReturnType<typeof setTimeout> | null = null;
 
     const setContainerZIndex = (axis: "column" | "row") => {
+      if (axis === "row" && !digitalFolders.length) axis = "column";
+      if (axis === "column" && !printFolders.length) axis = "row";
       activeAxis = axis;
       if (axis === "column") {
         columnViewport.style.zIndex = "10";
@@ -52,7 +59,7 @@ export const WorkPage: React.FC = () => {
     const checkColumnLoop = () => {
       const cards = columnViewport.querySelectorAll<HTMLElement>(".card");
       const count = parseInt(columnViewport.dataset.count || "4", 10);
-      if (cards.length < count * 3) return;
+      if (!count || cards.length < count * 3) return;
 
       const setLength = cards[count].offsetTop - cards[0].offsetTop;
       if (!setLength) return;
@@ -67,7 +74,7 @@ export const WorkPage: React.FC = () => {
     const checkRowLoop = () => {
       const cards = rowViewport.querySelectorAll<HTMLElement>(".card");
       const count = parseInt(rowViewport.dataset.count || "7", 10);
-      if (cards.length < count * 3) return;
+      if (!count || cards.length < count * 3) return;
 
       const setLength = cards[count].offsetLeft - cards[0].offsetLeft;
       if (!setLength) return;
@@ -203,9 +210,9 @@ export const WorkPage: React.FC = () => {
     const initLoopScroll = () => {
       const colCards = columnViewport.querySelectorAll<HTMLElement>(".card");
       const colCount = parseInt(columnViewport.dataset.count || "4", 10);
-      if (colCards.length >= colCount * 3) {
+      if (colCount && colCards.length >= colCount * 3) {
         const colSetLength = colCards[colCount].offsetTop - colCards[0].offsetTop;
-        if (colSetLength && columnViewport.scrollTop === 0) {
+        if (colSetLength && columnViewport.scrollTop < colSetLength) {
           const midCardIndex = colCount * 2;
           columnViewport.scrollTop =
             colCards[midCardIndex].offsetTop -
@@ -215,9 +222,9 @@ export const WorkPage: React.FC = () => {
 
       const rowCards = rowViewport.querySelectorAll<HTMLElement>(".card");
       const rowCount = parseInt(rowViewport.dataset.count || "7", 10);
-      if (rowCards.length >= rowCount * 3) {
+      if (rowCount && rowCards.length >= rowCount * 3) {
         const rowSetLength = rowCards[rowCount].offsetLeft - rowCards[0].offsetLeft;
-        if (rowSetLength && rowViewport.scrollLeft === 0) {
+        if (rowSetLength && rowViewport.scrollLeft < rowSetLength) {
           const midCardIndex = rowCount * 2;
           rowViewport.scrollLeft =
             rowCards[midCardIndex].offsetLeft -
@@ -310,39 +317,54 @@ export const WorkPage: React.FC = () => {
     columnViewport.addEventListener("scroll", onColScroll, { passive: true });
     rowViewport.addEventListener("scroll", onRowScroll, { passive: true });
 
-    // Hover & touch activation
-    const onColMouseEnter = () => {
-      setContainerZIndex("column");
-      requestCardsUpdate();
-    };
-    const onRowMouseEnter = () => {
-      setContainerZIndex("row");
+    // Only actual pointer movement should change the active axis. Animated
+    // cards can otherwise pass under a stationary cursor and steal focus.
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const axis = event.currentTarget === rowViewport ? "row" : "column";
+      if (axis === activeAxis) return;
+      setContainerZIndex(axis);
       requestCardsUpdate();
     };
 
-    columnViewport.addEventListener("mouseenter", onColMouseEnter);
-    rowViewport.addEventListener("mouseenter", onRowMouseEnter);
-    columnViewport.addEventListener("touchstart", onColMouseEnter, { passive: true });
-    rowViewport.addEventListener("touchstart", onRowMouseEnter, { passive: true });
+    columnViewport.addEventListener("pointermove", onPointerMove);
+    rowViewport.addEventListener("pointermove", onPointerMove);
+
+    const advance = (vertical: boolean, direction: number) => {
+      const viewport = vertical ? columnViewport : rowViewport;
+      if (!viewport.querySelector(".card")) return;
+      setContainerZIndex(vertical ? "column" : "row");
+      const current = getActiveCardIndex(viewport, vertical);
+      smoothScrollToCard(viewport, vertical, current + direction);
+    };
+
+    // A swipe can start over either stack, including the overlapping center.
+    let touchStart: Touch | undefined;
+    const onTouchStart = (event: TouchEvent) => {
+      touchStart = event.touches.length === 1 ? event.touches[0] : undefined;
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      if (!touchStart) return;
+      const dx = touchStart.clientX - event.changedTouches[0].clientX;
+      const dy = touchStart.clientY - event.changedTouches[0].clientY;
+      touchStart = undefined;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return;
+      const vertical = Math.abs(dy) > Math.abs(dx);
+      advance(vertical, Math.sign(vertical ? dy : dx));
+    };
+    stage.addEventListener("touchstart", onTouchStart, { passive: true });
+    stage.addEventListener("touchend", onTouchEnd, { passive: true });
 
     // Smooth, controlled card-by-card wheel scrolling — slow, smooth, elegant glide
     const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return;
       e.preventDefault();
 
       const absDx = Math.abs(e.deltaX);
       const absDy = Math.abs(e.deltaY);
 
-      // Determine raw delta for the active axis:
-      // If active axis is column: use vertical delta (or horizontal if larger)
-      // If active axis is row: use horizontal delta if present, or vertical wheel (so mouse wheel scrolls the row!)
-      const rawDelta =
-        activeAxis === "column"
-          ? absDy >= absDx
-            ? e.deltaY
-            : e.deltaX
-          : absDx >= absDy
-          ? e.deltaX
-          : e.deltaY;
+      const horizontal = digitalFolders.length > 0 && (absDx > absDy || e.shiftKey);
+      const rawDelta = absDx > absDy ? e.deltaX : e.deltaY;
 
       if (Math.abs(rawDelta) < 1.5) return;
 
@@ -357,13 +379,7 @@ export const WorkPage: React.FC = () => {
         lastScrollTime = now;
         accumulatedDelta = 0;
 
-        if (activeAxis === "column") {
-          const currentIdx = getActiveCardIndex(columnViewport, true);
-          smoothScrollToCard(columnViewport, true, currentIdx + direction, 650);
-        } else {
-          const currentIdx = getActiveCardIndex(rowViewport, false);
-          smoothScrollToCard(rowViewport, false, currentIdx + direction, 650);
-        }
+        advance(!horizontal && activeAxis === "column", direction);
       }
 
       if (resetDeltaTimer) clearTimeout(resetDeltaTimer);
@@ -376,43 +392,25 @@ export const WorkPage: React.FC = () => {
 
     // Keyboard arrow keys navigation
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setContainerZIndex("column");
-        const currentIdx = getActiveCardIndex(columnViewport, true);
-        smoothScrollToCard(columnViewport, true, currentIdx + 1, 650);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setContainerZIndex("column");
-        const currentIdx = getActiveCardIndex(columnViewport, true);
-        smoothScrollToCard(columnViewport, true, currentIdx - 1, 650);
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        setContainerZIndex("row");
-        const currentIdx = getActiveCardIndex(rowViewport, false);
-        smoothScrollToCard(rowViewport, false, currentIdx + 1, 650);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        setContainerZIndex("row");
-        const currentIdx = getActiveCardIndex(rowViewport, false);
-        smoothScrollToCard(rowViewport, false, currentIdx - 1, 650);
-      }
+      const vertical = e.key === "ArrowDown" || e.key === "ArrowUp";
+      if (!vertical && e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      advance(vertical, e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1);
     };
 
     window.addEventListener("keydown", onKeyDown);
 
     const fitCardTitles = () => {
-      document.querySelectorAll<HTMLElement>(".card").forEach((card) => {
+      stage.querySelectorAll<HTMLElement>(".card").forEach((card) => {
         const title = card.querySelector<HTMLElement>(".card__title");
         if (!title) return;
 
         title.style.fontSize = "";
         const maxW = card.clientWidth * 0.92;
-        let currentSize = parseFloat(window.getComputedStyle(title).fontSize);
+        const currentSize = parseFloat(window.getComputedStyle(title).fontSize);
 
-        while (title.scrollWidth > maxW && currentSize > 32) {
-          currentSize -= 1;
-          title.style.fontSize = `${currentSize}px`;
+        if (title.scrollWidth > maxW) {
+          title.style.fontSize = `${Math.floor(currentSize * maxW / title.scrollWidth)}px`;
         }
       });
     };
@@ -423,6 +421,7 @@ export const WorkPage: React.FC = () => {
     };
 
     window.addEventListener("resize", onResize, { passive: true });
+    document.fonts.addEventListener("loadingdone", fitCardTitles);
 
     // Initial state
     setContainerZIndex("row");
@@ -446,15 +445,16 @@ export const WorkPage: React.FC = () => {
       if (rowAnimId) cancelAnimationFrame(rowAnimId);
       columnViewport.removeEventListener("scroll", onColScroll);
       rowViewport.removeEventListener("scroll", onRowScroll);
-      columnViewport.removeEventListener("mouseenter", onColMouseEnter);
-      rowViewport.removeEventListener("mouseenter", onRowMouseEnter);
-      columnViewport.removeEventListener("touchstart", onColMouseEnter);
-      rowViewport.removeEventListener("touchstart", onRowMouseEnter);
+      columnViewport.removeEventListener("pointermove", onPointerMove);
+      rowViewport.removeEventListener("pointermove", onPointerMove);
+      stage.removeEventListener("touchstart", onTouchStart);
+      stage.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", onResize);
+      document.fonts.removeEventListener("loadingdone", fitCardTitles);
     };
-  }, [printFolders.length, digitalFolders.length]);
+  }, [printFolders, digitalFolders]);
 
   const handleCardClick = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -502,7 +502,7 @@ export const WorkPage: React.FC = () => {
             {loopedPrintMediaFolders.map((folder, idx) => (
               <Link
                 key={`print-${idx}`}
-                to="/specificwork"
+                to={folderUrl("Print Media", folder.name)}
                 className="card"
                 onClick={(e) => handleCardClick(e, true, idx)}
                 aria-label={`View ${folder.name} in Print Media`}
@@ -534,7 +534,7 @@ export const WorkPage: React.FC = () => {
             {loopedDigitalMediaFolders.map((folder, idx) => (
               <Link
                 key={`digital-${idx}`}
-                to="/specificwork"
+                to={folderUrl("Digital Media", folder.name)}
                 className="card"
                 onClick={(e) => handleCardClick(e, false, idx)}
                 aria-label={`View ${folder.name} in Digital Media`}

@@ -17,7 +17,7 @@ export const HomeCard: React.FC<HomeCardProps> = ({
   href,
 }) => {
   return (
-    <article className="card">
+    <article className={href === "/work" ? "card card--work" : "card"}>
       {href && (
         <Link
           to={href}

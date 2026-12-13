@@ -99,16 +99,28 @@ export const HomePage: React.FC = () => {
       updateCardPerspective();
     };
 
+    // Small wheel deltas snap straight back to the current card. Accumulate
+    // them and scroll to the next snap point once per gesture.
+    let wheelDelta = 0;
+    let lastWheel = -Infinity;
+    let lastStep = -Infinity;
     const handleWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && !e.shiftKey) {
-        viewport.scrollLeft += e.deltaY;
-        checkLoop();
-        requestCardPerspectiveUpdate();
-      }
+      if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lastWheel > 180 || wheelDelta * e.deltaY < 0) wheelDelta = 0;
+      lastWheel = now;
+      if (now - lastStep < 350) return;
+      wheelDelta += e.deltaY * (e.deltaMode === 0 ? 1 : 40);
+      if (Math.abs(wheelDelta) < 25) return;
+      const step = cards[1].offsetLeft - cards[0].offsetLeft;
+      viewport.scrollBy({ left: Math.sign(wheelDelta) * step, behavior: "smooth" });
+      lastStep = now;
+      wheelDelta = 0;
     };
 
     viewport.addEventListener("scroll", handleScroll, { passive: true });
-    viewport.addEventListener("wheel", handleWheel, { passive: true });
+    viewport.addEventListener("wheel", handleWheel, { passive: false });
     window.addEventListener("resize", handleResize, { passive: true });
 
     return () => {

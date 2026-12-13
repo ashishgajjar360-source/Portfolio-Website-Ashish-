@@ -75,6 +75,7 @@ body.posts-page-active {
 }
 
 .masonry__col {
+  min-width: 0;
   height: 100%;
   overflow: hidden;
   position: relative;
@@ -84,6 +85,16 @@ body.posts-page-active {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+}
+
+.masonry-container--static .masonry {
+  position: static;
+  height: auto;
+}
+
+.masonry-container--static .masonry__col {
+  height: auto;
+  overflow: visible;
 }
 
 /* stagger the columns */
@@ -188,6 +199,7 @@ body.posts-page-active {
 }
 
 .post-card__info {
+  gap: 0.4rem;
   margin-top: 0.6rem;
   display: flex;
   align-items: center;
@@ -204,6 +216,11 @@ body.posts-page-active {
 }
 
 .post-card__category-badge {
+  flex-shrink: 0;
+  max-width: 55%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 0.7rem;
   color: #777777;
   font-weight: 500;
@@ -273,6 +290,9 @@ body.posts-page-active {
 }
 
 .sidebar__item {
+  background: transparent;
+  border: 0;
+  color: inherit;
   font-size: 0.95rem;
   letter-spacing: -0.02em;
   cursor: pointer;
@@ -292,7 +312,7 @@ body.posts-page-active {
 
 /* ── responsive ── */
 @media (max-width: 768px) {
-  body {
+  body.posts-page-active {
     overflow-y: auto;
     height: auto;
   }
@@ -310,6 +330,7 @@ body.posts-page-active {
 
   .sidebar {
     position: static;
+    max-width: none;
     transform: none;
     flex-direction: row;
     flex-wrap: wrap;
@@ -328,7 +349,8 @@ body.posts-page-active {
   .sidebar-viewport {
     flex-direction: row;
     overflow-x: auto;
-    overflow-y: visible;
+    overflow-y: hidden;
+    scroll-snap-type: none;
     mask-image: none;
     -webkit-mask-image: none;
     width: 100%;
@@ -350,12 +372,13 @@ body.posts-page-active {
   }
 
   .masonry-container {
-    flex: 1;
-    min-height: 0;
+    flex: none;
+    height: auto;
+    overflow: visible;
   }
 
   .masonry {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .masonry__col:nth-child(2) .masonry__col-inner {
@@ -368,16 +391,30 @@ body.posts-page-active {
 
 @media (max-width: 560px) {
   .masonry {
-    grid-template-columns: 1fr 1fr;
     gap: 1rem;
   }
 
-  .masonry__col:nth-child(3) {
-    display: none;
+  .post-card__placeholder {
+    padding: 0.5rem;
+  }
+
+  .post-card__placeholder-title {
+    font-size: 0.85rem;
   }
 
   .post-card {
     padding: 0.6rem;
+  }
+
+  .post-card__info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+
+  .post-card__title-label,
+  .post-card__category-badge {
+    max-width: 100%;
   }
 
   .sidebar__item {

@@ -14,6 +14,7 @@ export const PostsPage: React.FC = () => {
   const sidebarViewportRef = useRef<HTMLDivElement>(null);
   const sidebarHighlightRef = useRef<HTMLDivElement>(null);
 
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 768px)").matches);
   const [selectedCategory, setSelectedCategory] = useState("All");
 
   const categories = useMemo(() => {
@@ -25,12 +26,25 @@ export const PostsPage: React.FC = () => {
   useEffect(() => {
     document.title = "Posts — Ashish Gajjar";
     document.body.classList.add("posts-page-active");
+    const media = window.matchMedia("(max-width: 768px)");
+    const onChange = () => setMobile(media.matches);
+    media.addEventListener("change", onChange);
     return () => {
+      media.removeEventListener("change", onChange);
       document.body.classList.remove("posts-page-active");
     };
   }, []);
 
+  const visiblePosts = posts.filter((post) =>
+    selectedCategory === "All" || post.category.toLowerCase() === selectedCategory.toLowerCase()
+  );
+  const loop = !mobile && selectedCategory === "All";
+  const columns = mobile
+    ? [0, 1].map((index) => visiblePosts.filter((_, i) => i % 2 === index))
+    : [1, 2, 3].map((col) => visiblePosts.filter((p) => p.col === col));
+
   useEffect(() => {
+    if (!loop) return;
     const container = containerRef.current;
     const colRefs = [col1Ref.current, col2Ref.current, col3Ref.current].filter(
       Boolean
@@ -66,18 +80,9 @@ export const PostsPage: React.FC = () => {
       });
     };
 
-    const setInitialPositions = () => {
-      measureColumns();
-      colStates.forEach((state) => {
-        if (state.groupHeight > 0) {
-          state.element.scrollTop = state.groupHeight;
-        }
-      });
-    };
-
     let lastScrollTop = 5000;
     container.scrollTop = 5000;
-    setInitialPositions();
+    measureColumns();
 
     const syncScroll = () => {
       const currentScrollTop = container.scrollTop;
@@ -88,18 +93,9 @@ export const PostsPage: React.FC = () => {
         if (state.groupHeight === 0) return;
 
         const currentDelta = index === 1 ? -delta : delta;
-        let newScrollTop = state.element.scrollTop + currentDelta;
-
-        if (newScrollTop <= 0) {
-          newScrollTop += state.groupHeight;
-        } else if (
-          newScrollTop >=
-          state.groupHeight * 2 - state.element.clientHeight
-        ) {
-          newScrollTop -= state.groupHeight;
-        }
-
-        state.element.scrollTop = newScrollTop;
+        const height = state.groupHeight;
+        const offset = state.element.scrollTop + currentDelta;
+        state.element.scrollTop = ((offset % height) + height) % height;
       });
 
       if (currentScrollTop < 2000 || currentScrollTop > 8000) {
@@ -108,24 +104,22 @@ export const PostsPage: React.FC = () => {
       }
     };
 
-    const handleResize = () => {
-      measureColumns();
-    };
-
     container.addEventListener("scroll", syncScroll, { passive: true });
-    window.addEventListener("resize", handleResize);
+    window.addEventListener("resize", measureColumns);
 
     return () => {
       container.removeEventListener("scroll", syncScroll);
-      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("resize", measureColumns);
     };
-  }, [selectedCategory]);
+  }, [loop, posts]);
 
   // Sidebar highlight & drum scroll
   useEffect(() => {
     const sidebarViewport = sidebarViewportRef.current;
     const sidebarHighlight = sidebarHighlightRef.current;
-    if (!sidebarViewport || !sidebarHighlight) return;
+    if (!sidebarViewport || !sidebarHighlight || mobile) return;
+    const active = sidebarViewport.querySelector(".sidebar__item--active");
+    active?.scrollIntoView({ block: "center" });
 
     const updateCenteredItem = () => {
       const items = sidebarViewport.querySelectorAll<HTMLElement>(
@@ -177,23 +171,18 @@ export const PostsPage: React.FC = () => {
       sidebarViewport.removeEventListener("scroll", updateCenteredItem);
       window.removeEventListener("resize", updateCenteredItem);
     };
-  }, []);
+  }, [mobile, categories]);
 
   const handleCategoryClick = (cat: string, e: React.MouseEvent<HTMLElement>) => {
     setSelectedCategory(cat);
-    e.currentTarget.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
-
-  const isVisible = (postCategory: string) => {
-    return (
-      selectedCategory === "All" ||
-      postCategory.toLowerCase() === selectedCategory.toLowerCase()
-    );
+    e.currentTarget.scrollIntoView({
+      behavior: "smooth",
+      block: mobile ? "nearest" : "center",
+      inline: "center",
+    });
   };
 
   const renderCard = (p: PostItem, isAriaHidden = false) => {
-    if (!isVisible(p.category)) return null;
-
     return (
       <Link
         key={`${p.id}-${isAriaHidden ? "hidden" : "visible"}`}
@@ -242,57 +231,29 @@ export const PostsPage: React.FC = () => {
       </div>
 
       <main className="posts-page">
-        {posts.length === 0 ? (
+        {visiblePosts.length === 0 ? (
           <div className="empty-posts">
             <p className="empty-posts__message">no uploads</p>
           </div>
         ) : (
           <div
+            key={mobile ? "mobile" : selectedCategory}
             ref={containerRef}
-            className="masonry-container"
+            className={loop ? "masonry-container" : "masonry-container masonry-container--static"}
             data-masonry-container
           >
             {/* masonry grid */}
             <div className="masonry">
-              {/* column 1 */}
-              <div ref={col1Ref} className="masonry__col" data-col>
-                <div className="masonry__col-inner">
-                  {posts
-                    .filter((p) => p.col === 1)
-                    .map((p) => renderCard(p, false))}
-                  {posts
-                    .filter((p) => p.col === 1)
-                    .map((p) => renderCard(p, true))}
+              {columns.map((items, index) => (
+                <div key={index} ref={[col1Ref, col2Ref, col3Ref][index]} className="masonry__col" data-col>
+                  <div className="masonry__col-inner">
+                    {items.map((post) => renderCard(post))}
+                    {loop && items.map((post) => renderCard(post, true))}
+                  </div>
                 </div>
-              </div>
-
-              {/* column 2 */}
-              <div ref={col2Ref} className="masonry__col" data-col>
-                <div className="masonry__col-inner">
-                  {posts
-                    .filter((p) => p.col === 2)
-                    .map((p) => renderCard(p, false))}
-                  {posts
-                    .filter((p) => p.col === 2)
-                    .map((p) => renderCard(p, true))}
-                </div>
-              </div>
-
-              {/* column 3 */}
-              <div ref={col3Ref} className="masonry__col" data-col>
-                <div className="masonry__col-inner">
-                  {posts
-                    .filter((p) => p.col === 3)
-                    .map((p) => renderCard(p, false))}
-                  {posts
-                    .filter((p) => p.col === 3)
-                    .map((p) => renderCard(p, true))}
-                </div>
-              </div>
+              ))}
             </div>
-
-            {/* scroll height generator */}
-            <div className="scroll-mimic"></div>
+            {loop && <div className="scroll-mimic" />}
           </div>
         )}
 
@@ -306,7 +267,9 @@ export const PostsPage: React.FC = () => {
           >
             <div className="sidebar__inner">
               {categories.map((cat) => (
-                <span
+                <button
+                  type="button"
+                  aria-pressed={selectedCategory === cat}
                   key={cat}
                   className={`sidebar__item ${
                     selectedCategory === cat ? "sidebar__item--active" : ""
@@ -314,7 +277,7 @@ export const PostsPage: React.FC = () => {
                   onClick={(e) => handleCategoryClick(cat, e)}
                 >
                   {cat}
-                </span>
+                </button>
               ))}
             </div>
           </div>

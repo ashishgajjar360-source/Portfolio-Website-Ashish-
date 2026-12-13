@@ -17,50 +17,9 @@ body.specific-page-active {
   overflow: hidden;
 }
 
-/* ── Top Navigation ── */
-.top-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.top-nav__left {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.top-nav__link-left {
-  font-size: 0.95rem;
-  font-weight: 500;
-  text-decoration: none;
-  color: #111111;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.top-nav__right {
-  display: flex;
-  align-items: center;
-  gap: 2.25rem;
-}
-
-.top-nav__link-right {
-  font-size: 0.95rem;
-  font-weight: 500;
-  text-decoration: none;
-  color: #111111;
-  transition: opacity 200ms ease;
-}
-
-.top-nav__link-right:hover {
-  opacity: 0.6;
-}
-
 /* ── Layout Card Styles ── */
 .layout-card {
+  display: block;
   background-color: #ffffff;
   border-radius: 1.8rem;
   box-shadow:
@@ -137,7 +96,7 @@ body.specific-page-active {
 }
 
 /* ── Visual Placeholder overlay ── */
-.visual-placeholder {
+.specific-page .visual-placeholder {
   position: absolute;
   inset: 0;
   background: linear-gradient(135deg, #e0e0e0 0%, #d5d5d5 100%);
@@ -153,12 +112,7 @@ body.specific-page-active {
 
 /* ── Responsive breaks ── */
 @media (max-width: 768px) {
-  html {
-    overflow-x: hidden;
-    overflow-y: auto;
-  }
-
-  body {
+  body.specific-page-active {
     overflow-x: hidden;
     overflow-y: auto;
     height: auto;
@@ -183,7 +137,7 @@ body.specific-page-active {
     flex: none;
   }
 
-  .scroll-mimic {
+  .specific-page .scroll-mimic {
     display: none;
   }
 

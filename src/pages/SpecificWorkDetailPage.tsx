@@ -1,13 +1,13 @@
 import React, { useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { useParams, useLocation, Link } from "react-router-dom";
+import { DetailBody } from "../components/DetailBody";
 import { HeaderNav } from "../components/HeaderNav";
 import { useData } from "../context/DataContext";
 import "../styles/posts-details.css";
 
 export const SpecificWorkDetailPage: React.FC = () => {
-  const { projects } = useData();
+  const { projects, isLoading } = useData();
+  const galleryUrl = "/specificwork" + useLocation().search;
   const params = useParams();
   const rawSlug = params["*"] || params.slug || "";
   let decodedSlug = "";
@@ -23,22 +23,23 @@ export const SpecificWorkDetailPage: React.FC = () => {
         p.slug === rawSlug ||
         p.id === rawSlug ||
         (decodedSlug && (p.slug === decodedSlug || p.id === decodedSlug))
-    ) ||
-    projects[0];
+    );
 
   useEffect(() => {
     if (project) {
       document.title = `${project.title} — Ashish Gajjar`;
+    } else {
+      document.title = isLoading ? "Loading…" : "Project not found — Ashish Gajjar";
     }
-  }, [project]);
+  }, [project, isLoading]);
 
   if (!project) {
     return (
       <main className="posts-detail-page">
-        <HeaderNav currentLabel="Work" currentHref="/specificwork" />
+        <HeaderNav currentLabel="Work" currentHref={galleryUrl} />
         <div className="posts-detail-wrapper">
           <p>
-            Project not found. <Link to="/specificwork">Back to work</Link>
+            {isLoading ? "Loading…" : <>Project not found. <Link to={galleryUrl}>Back to work</Link></>}
           </p>
         </div>
       </main>
@@ -47,7 +48,7 @@ export const SpecificWorkDetailPage: React.FC = () => {
 
   return (
     <main className="posts-detail-page">
-      <HeaderNav currentLabel="Work" currentHref="/specificwork" />
+      <HeaderNav currentLabel="Work" currentHref={galleryUrl} />
 
       {/* Main Detail Wrapper */}
       <div className="posts-detail-wrapper">
@@ -77,15 +78,7 @@ export const SpecificWorkDetailPage: React.FC = () => {
             <div>
               <h1 className="post-detail-title">{project.title}</h1>
 
-              <div className="post-detail-body">
-                {project.content ? (
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {project.content}
-                  </ReactMarkdown>
-                ) : (
-                  <p>{project.description || "No description provided."}</p>
-                )}
-              </div>
+              <DetailBody {...project} />
             </div>
 
             {/* Signature */}

@@ -1,7 +1,6 @@
 import React, { useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { DetailBody } from "../components/DetailBody";
 import { HeaderNav } from "../components/HeaderNav";
 import { useData } from "../context/DataContext";
 import { PostItem } from "../data/postsData";
@@ -12,7 +11,7 @@ interface PostDetailPageProps {
 }
 
 export const PostDetailPage: React.FC<PostDetailPageProps> = ({ defaultPost }) => {
-  const { posts } = useData();
+  const { posts, isLoading } = useData();
   const params = useParams();
   const rawSlug = params["*"] || params.slug || "";
   let decodedSlug = "";
@@ -30,20 +29,22 @@ export const PostDetailPage: React.FC<PostDetailPageProps> = ({ defaultPost }) =
         p.id === rawSlug ||
         (decodedSlug && (p.slug === decodedSlug || p.id === decodedSlug))
     ) ||
-    posts[0];
+    (!rawSlug ? posts[0] : undefined);
 
   useEffect(() => {
     if (post) {
       document.title = `${post.title} — Ashish Gajjar`;
+    } else {
+      document.title = isLoading ? "Loading…" : "Post not found — Ashish Gajjar";
     }
-  }, [post]);
+  }, [post, isLoading]);
 
   if (!post) {
     return (
       <main className="posts-detail-page">
         <HeaderNav currentLabel="Posts" currentHref="/posts" />
         <div className="posts-detail-wrapper">
-          <p>Post not found. <Link to="/posts">Back to posts</Link></p>
+          <p>{isLoading ? "Loading…" : <>Post not found. <Link to="/posts">Back to posts</Link></>}</p>
         </div>
       </main>
     );
@@ -73,15 +74,7 @@ export const PostDetailPage: React.FC<PostDetailPageProps> = ({ defaultPost }) =
             <div>
               <h1 className="post-detail-title">{post.title}</h1>
 
-              <div className="post-detail-body">
-                {post.content ? (
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {post.content}
-                  </ReactMarkdown>
-                ) : (
-                  <p>{post.description || "No description available."}</p>
-                )}
-              </div>
+              <DetailBody {...post} />
             </div>
 
             {/* Signature */}
